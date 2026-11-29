@@ -58,10 +58,17 @@ td small{display:block;color:var(--muted);font-size:11px}
 .ask p{margin:0 0 10px;font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .foot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
+.inst{max-width:480px;margin:0 auto;padding:0 16px 40px;box-sizing:border-box}
+.inst[hidden]{display:none}
+.inst .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.inst p{margin:0 0 10px}
+.inst p:last-child{margin-bottom:0}
+.inst .x{width:100%;background:none;border:none;color:var(--muted);font-size:14px;min-height:40px;margin-top:4px}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<section id="inst" class="inst" hidden aria-live="polite"></section>
 <script>
 var $=function(s){return document.querySelector(s)};
 var S={players:[],dealer:0,games:[],started:false},sel={},val='',names=['','','',''],rounds=0,armed=false,armedW=false;
@@ -218,6 +225,31 @@ $('#app').addEventListener('change',function(e){
 rounds=S.rounds||0;if(S.started&&S.players.length>=4){}else{S.started=false;if(S.players.length)names=S.players.slice()}
 render();
 if('serviceWorker' in navigator){window.addEventListener('load',function(){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}})}
+// App installieren: Button (Android/Chrome), Hinweis (iPhone/iPad, andere Browser)
+(function(){
+  var box=document.getElementById('inst'),dp=null,ua=navigator.userAgent||'';
+  var ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1);
+  var android=/Android/i.test(ua);
+  function installed(){try{return window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true}catch(e){return false}}
+  function hiddenByUser(){try{return localStorage.getItem('dkInstHide')=='1'}catch(e){return false}}
+  function hide(){box.hidden=true;box.innerHTML=''}
+  function show(html){
+    if(installed()||hiddenByUser())return hide();
+    box.innerHTML='<div class="box">'+html+'</div><button class="x" data-i="close">Hinweis ausblenden</button>';box.hidden=false}
+  function showButton(){show('<p><b>Als App auf dem Startbildschirm</b></p><p class="hint">Dann startet der Zähler mit einem Tipp, auch ohne Internet.</p><button class="primary" data-i="go">App installieren</button>')}
+  function showIos(){show('<p><b>Als App auf den Home-Bildschirm</b></p><p class="hint">Unten (iPad: oben) auf das Teilen-Symbol tippen – das Viereck mit Pfeil nach oben. Dann „Zum Home-Bildschirm“ wählen und „Hinzufügen“ tippen.</p>')}
+  function showOther(){show('<p><b>Als App auf den Startbildschirm</b></p><p class="hint">Im Browser oben rechts auf die drei Punkte tippen und „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen. Fehlt der Eintrag, die Seite in Google Chrome öffnen.</p>')}
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;showButton()});
+  window.addEventListener('appinstalled',function(){dp=null;hide()});
+  box.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    if(b.dataset.i=='close'){try{localStorage.setItem('dkInstHide','1')}catch(x){}hide()}
+    else if(b.dataset.i=='go'&&dp){var p=dp;dp=null;p.prompt();(p.userChoice||Promise.resolve({})).then(function(r){if(r&&r.outcome=='accepted')hide();else showOther()}).catch(function(){showOther()})}
+  });
+  if(installed())return;
+  if(ios)showIos();
+  else if(android)setTimeout(function(){if(!dp&&!installed())showOther()},5000);
+})();
 </script>
 </body>
 </html>
